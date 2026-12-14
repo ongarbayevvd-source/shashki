@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.mp3 binary
+Shashki.html linguist-generated
+site/index.html linguist-generated

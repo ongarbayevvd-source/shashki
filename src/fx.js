@@ -1,0 +1,30 @@
+// Соғысу әсерлері: ұшқын, сынық, түтін. Барлығы алдын ала бөлінген жадта, кадр сайын қоқыс жасамайды.
+import * as T from 'three';
+import { cx, cy, heightAt, scene, R, box } from './world.js';
+const rnd = a => (Math.random() - .5) * 2 * a, floorAt = (x, z) => { const l = x - cx(-z); return Math.abs(l) < 13.5 ? cy(-z) : heightAt(-z, Math.max(-400, Math.min(400, l))); };
+/* ұшқын */
+const NS = 180, sp = new Float32Array(NS * 6), sc = new Float32Array(NS * 6), S = Array.from({ length: NS }, () => ({ t: 0, d: 1, p: new T.Vector3(), v: new T.Vector3() })), sg = new T.BufferGeometry(); let si = 0, sn = 0;
+sg.setAttribute('position', new T.BufferAttribute(sp, 3)); sg.setAttribute('color', new T.BufferAttribute(sc, 3));
+const lines = new T.LineSegments(sg, new T.LineBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); lines.frustumCulled = false; lines.layers.set(2); scene.add(lines);
+export function sparks(at, n, pow, vx, vz) { for (let i = 0; i < n; i++) { const q = S[si++ % NS]; q.d = q.t = .25 + Math.random() * .55; q.p.copy(at); q.v.set(vx + rnd(pow), Math.random() * pow * .55 + 1, vz + rnd(pow)); } sn = 1; }
+/* сынықтар */
+const NB = 80, bitM = new T.InstancedMesh(box(1, 1, 1), new T.MeshLambertMaterial(), NB), B = Array.from({ length: NB }, () => ({ t: 0, p: new T.Vector3(), v: new T.Vector3(), r: new T.Vector3(), w: new T.Vector3(), s: new T.Vector3() })), tc = new T.Color(), o = new T.Object3D(); let bi = 0, bn = 0;
+bitM.frustumCulled = false; bitM.castShadow = true; for (let i = 0; i < NB; i++) bitM.setColorAt(i, tc.set('#fff')); scene.add(bitM);
+export function debris(at, n, pow, vx, vz, paint) {
+  for (let i = 0; i < n; i++) { const j = bi++ % NB, q = B[j], kind = Math.random(); q.t = 1.6 + Math.random() * 1.4; q.p.copy(at).add(o.position.set(rnd(.5), rnd(.25), rnd(.4))); q.v.set(vx + rnd(pow), 1.5 + Math.random() * pow * .6, vz + rnd(pow)); q.w.set(rnd(14), rnd(14), rnd(14)); q.r.set(rnd(3), rnd(3), rnd(3));
+    if (kind < .4) { q.s.set(.03 + Math.random() * .05, .01, .03 + Math.random() * .05); tc.set('#d8ecf2'); } else if (kind < .75) { q.s.set(.1 + Math.random() * .28, .03, .07 + Math.random() * .16); tc.set(paint); } else { q.s.set(.08 + Math.random() * .2, .05, .06 + Math.random() * .1); tc.set(kind < .9 ? '#23272e' : '#9aa1a8'); } bitM.setColorAt(j, tc); }
+  bitM.instanceColor.needsUpdate = true; bn = 1;
+}
+/* түтін: жұмсақ дөңгелек дақтар */
+const NP = 120, pp = new Float32Array(NP * 3), pa = new Float32Array(NP * 3), Z = Array.from({ length: NP }, () => ({ t: 0, d: 1, p: new T.Vector3(), v: new T.Vector3(), s: 1, g: 1, a: .3, c: .5 })), pg = new T.BufferGeometry(); let pi = 0, pn = 0;
+pg.setAttribute('position', new T.BufferAttribute(pp, 3)); pg.setAttribute('q', new T.BufferAttribute(pa, 3)); const U = { h: { value: 400 }, k: { value: 1 } };
+const puffs = new T.Points(pg, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: 'attribute vec3 q;uniform float h;varying vec2 v;void main(){vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=q.y>0.?min(q.x*h*projectionMatrix[1][1]/max(.4,-m.z),900.):0.;v=q.yz;}', fragmentShader: 'uniform float k;varying vec2 v;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.1,1.,r))*v.x;if(a<.004)discard;gl_FragColor=vec4(vec3(v.y)*k,a);\n#include <colorspace_fragment>\n}' }));
+puffs.frustumCulled = false; puffs.layers.set(2); puffs.renderOrder = 20; scene.add(puffs);
+export function smoke(at, n, size, shade, a, vx, vz, spread = 1) { for (let i = 0; i < n; i++) { const q = Z[pi++ % NP]; q.d = q.t = .8 + Math.random() * 1.1; q.p.copy(at).add(o.position.set(rnd(.35) * spread, Math.random() * .3, rnd(.35) * spread)); q.v.set(vx + rnd(1.3) * spread, .8 + Math.random() * 1.4, vz + rnd(1.3) * spread); q.s = size * (.7 + Math.random() * .6); q.g = size * 1.7; q.a = a; q.c = shade * (.85 + Math.random() * .3); } pn = 1; }
+export const shade = k => { U.k.value = k; };
+export function clearFx() { for (const L of [S, B, Z]) for (const q of L) q.t = 0; sn = bn = pn = 1; }
+export function moveFx(dt, cz = 0) { // cz: камераның жылдамдығы, ұшқын ізі соған қатысты созылады
+  if (sn) { sn = 0; S.forEach((q, i) => { const j = i * 6; q.t -= dt; if (q.t <= 0) { sp.fill(0, j, j + 6); sc.fill(0, j, j + 6); return; } sn = 1; q.v.y -= 13 * dt; q.v.z *= 1 - dt * .9; q.p.addScaledVector(q.v, dt); const f = floorAt(q.p.x, q.p.z) + .03; if (q.p.y < f) { q.p.y = f; q.v.y = Math.abs(q.v.y) * .45; } const k = q.t / q.d; sp[j] = q.p.x; sp[j + 1] = q.p.y; sp[j + 2] = q.p.z; const w = q.v.z - cz, e = Math.min(.028, .42 / (Math.hypot(q.v.x, q.v.y, w) || 1)); sp[j + 3] = q.p.x - q.v.x * e; sp[j + 4] = q.p.y - q.v.y * e; sp[j + 5] = q.p.z - w * e; sc[j] = 1.6 * k; sc[j + 1] = 1.1 * k * k; sc[j + 2] = .5 * k * k * k; sc[j + 3] = .5 * k; sc[j + 4] = .2 * k; sc[j + 5] = 0; }); sg.attributes.position.needsUpdate = sg.attributes.color.needsUpdate = true; } lines.visible = !!sn;
+  if (bn) { bn = 0; B.forEach((q, i) => { q.t -= dt; if (q.t > 0) { bn = 1; q.v.y -= 17 * dt; q.p.addScaledVector(q.v, dt); q.r.addScaledVector(q.w, dt); const f = floorAt(q.p.x, q.p.z) + .04; if (q.p.y < f) { q.p.y = f; if (q.v.y < -1) q.v.y *= -.35; else q.v.y = 0; const d = 1 - Math.min(1, dt * 5); q.v.x *= d; q.v.z *= d; q.w.multiplyScalar(.7); } } o.position.copy(q.p); o.rotation.set(q.r.x, q.r.y, q.r.z); o.scale.copy(q.s).multiplyScalar(q.t > 0 ? Math.min(1, q.t * 3) : 0); o.updateMatrix(); bitM.setMatrixAt(i, o.matrix); }); bitM.instanceMatrix.needsUpdate = true; } bitM.visible = !!bn;
+  if (pn) { pn = 0; U.h.value = R.domElement.height * .5; Z.forEach((q, i) => { const j = i * 3; q.t -= dt; if (q.t <= 0) { pa[j + 1] = 0; return; } pn = 1; const d = 1 - Math.min(1, dt * 1.6); q.v.x *= d; q.v.z *= d; q.p.addScaledVector(q.v, dt); q.s += q.g * dt; const k = q.t / q.d; pp[j] = q.p.x; pp[j + 1] = q.p.y; pp[j + 2] = q.p.z; pa[j] = q.s; pa[j + 1] = q.a * Math.min(1, (1 - k) * 8) * k; pa[j + 2] = q.c; }); pg.attributes.position.needsUpdate = pg.attributes.q.needsUpdate = true; } puffs.visible = !!pn;
+}
