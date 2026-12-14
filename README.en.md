@@ -4,6 +4,8 @@
 
 A 3D traffic-weaving arcade game that runs in the browser. Slip between cars without touching them: the closer the pass, the more points you get. Plays on laptops and phones with nothing to install.
 
+**Play:** https://ongarbayevvd-source.github.io/shashki/
+
 ![Cockpit view](docs/cockpit.jpg)
 
 ## What's in it
